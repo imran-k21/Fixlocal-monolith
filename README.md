@@ -146,3 +146,15 @@ Happy fixing! 🔧
 - Payment status is a demo workflow only; no payment gateway, escrow, capture, or refund of real funds exists.
 - Private chat, booking, location, and notification WebSocket subscriptions require an authenticated participant.
 - Configure CORS_ALLOWED_ORIGINS and WS_ALLOWED_ORIGINS for the exact deployed frontend origins.
+
+
+## Remaining production work
+
+- The frontend still stores the JWT in browser localStorage. The Content Security Policy is defense in depth, not a substitute for an HttpOnly Secure cookie plus CSRF protection; complete that migration before handling high-trust production accounts.
+- Password recovery remains disabled until a verified, expiring, single-use email token workflow is implemented.
+- Payment status is simulated; no real payment gateway or escrow is connected.
+- Booking time-slot scheduling and overlap detection are not implemented.
+- Only live-location updates currently have a frontend STOMP consumer; chat and notification screens still rely on REST polling/refresh rather than their real-time topics.
+- Review average aggregation still uses a read-modify-write flow and should be converted to an atomic Mongo update before high-concurrency launch.
+- Search filtering is correct but loads all city/occupation matches into memory before pagination; move filters into indexed Mongo queries for scale.
+- External geocoding, routing and city-list providers have independent rate limits and availability.
