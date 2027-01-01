@@ -1,10 +1,15 @@
 package com.fixlocal.config;
 
 import java.util.List;
+import org.bson.Document;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import com.fixlocal.model.Role;
 import com.fixlocal.model.Testimonial;
@@ -38,11 +43,17 @@ public class DataSeeder {
         return args -> {
             String email = environment.getProperty("FIXLOCAL_ADMIN_EMAIL");
             String password = environment.getProperty("FIXLOCAL_ADMIN_PASSWORD");
-            if (email == null || email.isBlank() || password == null || password.length() < 12) {
-                return; // Admin provisioning is deliberately opt-in and never exposed in public registration.
-            }
+            if (email == null || email.isBlank() || password == null || password.length() < 12) return;
+
             String normalizedEmail = email.trim().toLowerCase();
-            if (users.existsByEmail(normalizedEmail)) return;
+            var existing = users.findByEmail(normalizedEmail);
+            if (existing.isPresent()) {
+                if (existing.get().getRole() != Role.ADMIN) {
+                    throw new IllegalStateException("FIXLOCAL_ADMIN_EMAIL is already registered as a non-admin account. Use a dedicated admin email.");
+                }
+                return;
+            }
+
             User admin = User.builder()
                     .name(environment.getProperty("FIXLOCAL_ADMIN_NAME", "FixLocal Administrator"))
                     .email(normalizedEmail)
@@ -52,6 +63,22 @@ public class DataSeeder {
                     .blocked(false)
                     .build();
             users.save(admin);
+        };
+    }
+
+    @Bean
+    CommandLineRunner revokeLegacyUnverifiedTradespersonFlags(MongoTemplate mongoTemplate) {
+        return args -> {
+            String migrationId = "2027-01-require-admin-verification-for-tradespersons";
+            Query migrationQuery = Query.query(Criteria.where("_id").is(migrationId));
+            if (!mongoTemplate.exists(migrationQuery, Document.class, "fixlocal_migrations")) {
+                mongoTemplate.updateMulti(
+                        Query.query(Criteria.where("role").is(Role.TRADESPERSON)),
+                        new Update().set("verified", false),
+                        User.class
+                );
+                mongoTemplate.save(new Document("_id", migrationId), "fixlocal_migrations");
+            }
         };
     }
 }
