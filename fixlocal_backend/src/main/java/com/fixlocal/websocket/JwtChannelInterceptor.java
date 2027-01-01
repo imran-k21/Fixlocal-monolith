@@ -1,7 +1,6 @@
 package com.fixlocal.websocket;
 
 import com.fixlocal.model.Booking;
-import com.fixlocal.model.Conversation;
 import com.fixlocal.model.User;
 import com.fixlocal.repository.BookingRepository;
 import com.fixlocal.repository.ConversationRepository;
@@ -33,9 +32,7 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
-        StompCommand command = accessor.getCommand();
-
-        if (StompCommand.CONNECT.equals(command)) {
+        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
             String header = accessor.getFirstNativeHeader(HttpHeaders.AUTHORIZATION);
             if (header == null || !header.startsWith(BEARER_PREFIX)) {
                 throw new MessageDeliveryException("A valid bearer token is required");
@@ -48,18 +45,14 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
             }
             User user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new MessageDeliveryException("Unknown WebSocket user"));
-            if (user.isBlocked()) {
-                throw new MessageDeliveryException("Account is blocked");
-            }
+            if (user.isBlocked()) throw new MessageDeliveryException("Account is blocked");
             accessor.setUser(new StompPrincipal(user.getEmail()));
             return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
         }
 
-        if (StompCommand.SUBSCRIBE.equals(command)) {
+        if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
             Principal principal = accessor.getUser();
-            if (principal == null || principal.getName() == null) {
-                throw new MessageDeliveryException("Authenticated WebSocket session required");
-            }
+            if (principal == null) throw new MessageDeliveryException("Authenticated WebSocket session required");
             User user = userRepository.findByEmail(principal.getName())
                     .orElseThrow(() -> new MessageDeliveryException("Unknown WebSocket user"));
             if (user.isBlocked() || !isAllowedSubscription(user, accessor.getDestination())) {
@@ -71,45 +64,25 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
     private boolean isAllowedSubscription(User user, String destination) {
         if (destination == null) return false;
-        String[] parts = destination.split("/");
-        if (parts.length == 4 && "topic".equals(parts[1])
-                && "bookings".equals(parts[2]) && "location".equals(parts[3])) {
-            return bookingRepository.findById(parts[3 - 1])
-                    .map(b -> isBookingParticipant(user, b)).orElse(false);
+        String[] p = destination.split("/");
+        if (p.length == 5 && "topic".equals(p[1]) && "bookings".equals(p[2]) && "location".equals(p[4])) {
+            return bookingRepository.findById(p[3]).map(b -> isBookingParticipant(user, b)).orElse(false);
         }
-        if (parts.length == 3 && "topic".equals(parts[1]) && "chat".equals(parts[2])) {
-            // /topic/chat/{conversationId} has four path components.
-            return false;
-        }
-        if (parts.length == 4 && "topic".equals(parts[1]) && "chat".equals(parts[2])) {
-            return conversationRepository.findById(parts[3])
+        if (p.length == 4 && "topic".equals(p[1]) && "chat".equals(p[2])) {
+            return conversationRepository.findById(p[3])
                     .map(c -> Objects.equals(user.getId(), c.getUserId())
                             || Objects.equals(user.getId(), c.getTradespersonId())).orElse(false);
         }
-        if (parts.length == 3 && "topic".equals(parts[1])
-                && "notifications".equals(parts[2])) {
-            return false;
+        if (p.length == 4 && "topic".equals(p[1]) && "notifications".equals(p[2])) {
+            return Objects.equals(user.getId(), p[3]);
         }
-        if (parts.length == 4 && "topic".equals(parts[1])
-                && "notifications".equals(parts[2])) {
-            return Objects.equals(user.getId(), parts[3]);
+        if (p.length == 4 && "topic".equals(p[1]) && "bookings".equals(p[2])) {
+            return Objects.equals(user.getId(), p[3]);
         }
-        if (parts.length == 3 && "topic".equals(parts[1])
-                && "bookings".equals(parts[2])) {
-            return false;
-        }
-        if (parts.length == 3 && "topic".equals(parts[1])
-                && "bookings".equals(parts[2])) {
-            return Objects.equals(user.getId(), parts[3]);
-        }
-        if (parts.length == 4 && "topic".equals(parts[1])
-                && "bookings".equals(parts[2]) && "tradesperson".equals(parts[3])) {
-            return false;
-        }
-        if (parts.length == 5 && "topic".equals(parts[1])
-                && "bookings".equals(parts[2]) && "tradesperson".equals(parts[3])) {
+        if (p.length == 5 && "topic".equals(p[1]) && "bookings".equals(p[2])
+                && "tradesperson".equals(p[3])) {
             return user.getRole() != null && "TRADESPERSON".equals(user.getRole().name())
-                    && Objects.equals(user.getId(), parts[4]);
+                    && Objects.equals(user.getId(), p[4]);
         }
         return false;
     }
