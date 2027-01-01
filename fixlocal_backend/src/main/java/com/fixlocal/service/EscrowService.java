@@ -31,7 +31,7 @@ public class EscrowService {
                     || booking.getPaymentStatus() == PaymentStatus.FAILED) {
 
                 booking.setPaymentStatus(PaymentStatus.INITIATED);
-                booking.setPaymentIntentId("pi_" + UUID.randomUUID());
+                booking.setPaymentIntentId("demo_pi_" + UUID.randomUUID());
                 return bookingRepository.save(booking);
             }
 
