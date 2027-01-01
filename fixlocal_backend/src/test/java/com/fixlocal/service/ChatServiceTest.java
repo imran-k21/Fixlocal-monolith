@@ -73,14 +73,16 @@ class ChatServiceTest {
     @Test
     void getOrCreateConversation_createsWhenMissing() {
 
-        when(conversationRepository.findByBookingId("booking-1"))
-                .thenReturn(Optional.empty());
         when(bookingRepository.findById("booking-1"))
                 .thenReturn(Optional.of(booking));
+        when(userRepository.findByEmail("user@mail.com"))
+                .thenReturn(Optional.of(user));
+        when(conversationRepository.findByBookingId("booking-1"))
+                .thenReturn(Optional.empty());
         when(conversationRepository.save(any(Conversation.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        Conversation conversation = chatService.getOrCreateConversation("booking-1");
+        Conversation conversation = chatService.getOrCreateConversation("booking-1", "user@mail.com");
         assertThat(conversation.getBookingId()).isEqualTo("booking-1");
     }
 
