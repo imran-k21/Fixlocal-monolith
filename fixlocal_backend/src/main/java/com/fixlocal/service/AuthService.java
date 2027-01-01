@@ -34,15 +34,21 @@ public class AuthService {
             throw new ConflictException("Email already exists");
         }
 
-        if (request.getRole() == null) {
-            throw new BadRequestException("Role is required");
+        Role requestedRole;
+        try {
+            requestedRole = request.getRole() == null ? Role.USER : Role.valueOf(request.getRole().trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Role must be USER or TRADESPERSON");
+        }
+        if (requestedRole == Role.ADMIN) {
+            throw new BadRequestException("Admin accounts cannot be created through public registration");
         }
 
         if (request.getPassword() == null || request.getPassword().length() < 6) {
             throw new BadRequestException("Password must be at least 6 characters");
         }
 
-        if (request.getRole() == Role.TRADESPERSON) {
+        if (requestedRole == Role.TRADESPERSON) {
             if (request.getOccupation() == null || request.getWorkingCity() == null) {
                 throw new BadRequestException(
                         "Occupation and working city required for tradesperson"
@@ -55,13 +61,14 @@ public class AuthService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phone(request.getPhone())
-                .role(request.getRole())
+                .role(requestedRole)
                 .occupation(request.getOccupation())
                 .workingCity(request.getWorkingCity())
                 .experience(request.getExperience() != null ? request.getExperience() : 0)
-                .status(request.getRole() == Role.TRADESPERSON ? Status.AVAILABLE : null)
+                .status(requestedRole == Role.TRADESPERSON ? Status.AVAILABLE : null)
                 .createdAt(LocalDateTime.now())
                 .blocked(false)
+                .verified(false)
                 .build();
 
         userRepository.save(user);
@@ -84,13 +91,12 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
 
-        if (user.isBlocked()) {
-            throw new UnauthorizedException("Your account is blocked");
-        }
-
         if (request.getPassword() == null ||
                 !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new UnauthorizedException("Invalid credentials");
+        }
+        if (user.isBlocked()) {
+            throw new UnauthorizedException("Your account is blocked");
         }
 
         String token = jwtService.generateToken(email);
