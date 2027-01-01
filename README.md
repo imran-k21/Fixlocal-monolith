@@ -14,7 +14,7 @@ MongoDB + Aggregations ◀──────────────────
 
 1. **Identity & Safety** – Customer/tradesperson registration; admin accounts are provisioned only through protected environment variables. Tradespeople require admin verification before booking.
 2. **Search & Discovery** – City + skill aware search with rating/radius hints, inline service catalogs, and curated categories.
-3. **Bookings & Negotiation** – Multi-step booking lifecycle (request → offers → accept → en route → arrived → complete) with escrow hooks.
+3. **Bookings & Negotiation** – Multi-step booking lifecycle (request → offers → accept → en route → arrived → complete) with demo payment-state tracking (no real payment gateway).
 4. **Live Tracking & Alerts** – Leaflet maps, OSRM routing, STOMP WebSockets for live ETA, and push-style notifications.
 5. **Trust & Recovery** – Dispute console, audit-ready notification history, admin workflows to suspend or verify tradespeople.
 
@@ -32,7 +32,7 @@ MongoDB + Aggregations ◀──────────────────
 | **Services** | `BookingService`, `UserService`, `NotificationService`, `EscrowService`, etc. |
 
 Key backend highlights:
-- **Booking orchestration** (`BookingService`): concurrency-safe acceptance, counter-offers, escrow placeholders (`initiatePayment`, `capturePayment`), live location storage (`LiveLocationRepository`), and event fan-out via STOMP topics.
+- **Booking orchestration** (`BookingService`): concurrency-safe acceptance, counter-offers, demo payment-state placeholders (`initiatePayment`, `capturePayment`), live location storage (`LiveLocationRepository`), and event fan-out via STOMP topics.
 - **User lifecycle** (`UserService` + `UserController`): profile editing, skill tag sanitization, service catalog CRUD, availability toggle syncing to `Status` enums.
 - **Notifications + Events** (`NotificationService`): persists Mongo documents and publishes Booking/Location events to `/topic/notifications/{userId}` and booking-specific topics.
 - **SecurityConfig**: stateless sessions, CORS enabled, JWT filter inserted before `UsernamePasswordAuthenticationFilter`, granular `requestMatchers` for public routes.
@@ -75,7 +75,7 @@ Notable frontend modules:
 
 3. **Booking Lifecycle**
    - Users create bookings; tradespeople respond with counter-offers.
-   - Escrow hooks (initiate → authorize → capture/refund) built into `BookingService` for future payment gateway integration.
+   - Demo payment-state transitions are not a real escrow service and do not move money. Integrate a payment provider before accepting real payments.
    - Dashboard cards show statuses (`PENDING`, `ACCEPTED`, `EN_ROUTE`, `ARRIVED`, `COMPLETED`).
 
 4. **Live Location & Notifications**
@@ -141,7 +141,7 @@ Happy fixing! 🔧
 ## Security and production readiness notes
 
 - Public registration accepts only USER and TRADESPERSON roles. Provision an administrator with the protected FIXLOCAL_ADMIN_* environment variables.
-- New tradesperson accounts start unverified. An administrator must verify the account before it is shown in search or can be booked.
+- New tradesperson accounts start unverified. A one-time migration also revokes legacy default verification flags; an administrator must re-verify existing tradespeople before they appear in search or can be booked.
 - The email-only password-reset flow is disabled. Implement an emailed, single-use, expiring token before re-enabling recovery.
 - Payment status is a demo workflow only; no payment gateway, escrow, capture, or refund of real funds exists.
 - Private chat, booking, location, and notification WebSocket subscriptions require an authenticated participant.
