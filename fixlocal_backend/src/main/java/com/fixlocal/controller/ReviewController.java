@@ -8,6 +8,7 @@ import com.fixlocal.service.ReviewService;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 
@@ -23,7 +24,7 @@ public class ReviewController {
     @PostMapping("/{bookingId}")
     public ResponseEntity<Review> addReview(
             @PathVariable String bookingId,
-            @RequestBody ReviewRequest request,
+            @Valid @RequestBody ReviewRequest request,
             Authentication authentication
     ) {
         return ResponseEntity.ok(

@@ -31,8 +31,7 @@ public class EscrowService {
                     || booking.getPaymentStatus() == PaymentStatus.FAILED) {
 
                 booking.setPaymentStatus(PaymentStatus.INITIATED);
-                booking.setPaymentIntentId("pi_" + UUID.randomUUID());
-                booking.setPrice(amount);
+                booking.setPaymentIntentId("demo_pi_" + UUID.randomUUID());
                 return bookingRepository.save(booking);
             }
 
@@ -45,8 +44,7 @@ public class EscrowService {
         }
 
         booking.setPaymentStatus(PaymentStatus.INITIATED);
-        booking.setPaymentIntentId("pi_" + UUID.randomUUID());
-        booking.setPrice(amount);
+        booking.setPaymentIntentId("demo_pi_" + UUID.randomUUID());
 
         return bookingRepository.save(booking);
     }
@@ -56,7 +54,9 @@ public class EscrowService {
 
         Booking booking = getBooking(bookingId);
         ensureIntentExists(booking);
-
+        if (booking.getPaymentStatus() != PaymentStatus.INITIATED) {
+            throw new BadRequestException("Only an initiated demo payment can be authorized");
+        }
         booking.setPaymentStatus(PaymentStatus.AUTHORIZED);
         return bookingRepository.save(booking);
     }
@@ -70,6 +70,9 @@ public class EscrowService {
         if (booking.getStatus() != BookingStatus.COMPLETED) {
             throw new BadRequestException("Payment capture allowed only on completed bookings");
         }
+        if (booking.getPaymentStatus() != PaymentStatus.AUTHORIZED) {
+            throw new BadRequestException("Payment must be authorized before capture");
+        }
 
         booking.setPaymentStatus(PaymentStatus.CAPTURED);
         return bookingRepository.save(booking);
@@ -80,7 +83,9 @@ public class EscrowService {
 
         Booking booking = getBooking(bookingId);
         ensureIntentExists(booking);
-
+        if (booking.getPaymentStatus() != PaymentStatus.CAPTURED) {
+            throw new BadRequestException("Only a captured demo payment can be refunded");
+        }
         booking.setPaymentStatus(PaymentStatus.REFUNDED);
         return bookingRepository.save(booking);
     }

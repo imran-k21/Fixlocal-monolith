@@ -34,16 +34,16 @@ public class DisputeService {
     private final UserRepository userRepository;
 
     public Dispute createDispute(DisputeRequest request, Authentication authentication) {
-        User reporter;
-        if (request.getReporterId() != null) {
-            reporter = userRepository.findById(request.getReporterId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Reporter not found"));
-        } else {
-            reporter = getAuthenticatedUser(authentication);
+        User reporter = getAuthenticatedUser(authentication);
+        Booking booking = bookingRepository.findById(request.getBookingId())
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        if (!isAdmin(reporter) && !reporter.getId().equals(booking.getUserId())
+                && !reporter.getId().equals(booking.getTradespersonId())) {
+            throw new UnauthorizedException("Only booking participants can open a dispute");
         }
 
         Dispute dispute = Dispute.builder()
-                .bookingId(request.getBookingId())
+                .bookingId(booking.getId())
                 .reporterId(reporter.getId())
                 .reason(request.getReason())
                 .desiredOutcome(request.getDesiredOutcome())
@@ -75,7 +75,14 @@ public class DisputeService {
         return mapToDetails(dispute, new HashMap<>(), new HashMap<>());
     }
 
-    public List<Dispute> getDisputesByBookingId(String bookingId) {
+    public List<Dispute> getDisputesByBookingId(String bookingId, Authentication authentication) {
+        User requester = getAuthenticatedUser(authentication);
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        if (!isAdmin(requester) && !requester.getId().equals(booking.getUserId())
+                && !requester.getId().equals(booking.getTradespersonId())) {
+            throw new UnauthorizedException("Not authorized to view disputes for this booking");
+        }
         return disputeRepository.findByBookingId(bookingId);
     }
 
@@ -97,8 +104,11 @@ public class DisputeService {
 
         User requester = getAuthenticatedUser(authentication);
 
-        if (!isAdmin(requester) && !requester.getId().equals(existingDispute.getReporterId())) {
-            throw new UnauthorizedException("Only admins or the reporter can update disputes");
+        if (!isAdmin(requester) && !isParticipant(requester.getId(), existingDispute)) {
+            throw new UnauthorizedException("Only booking participants or admins can update disputes");
+        }
+        if (!isAdmin(requester) && updatedDispute.getStatus() != null) {
+            throw new UnauthorizedException("Only administrators can change dispute status");
         }
 
         if (updatedDispute.getStatus() != null) {

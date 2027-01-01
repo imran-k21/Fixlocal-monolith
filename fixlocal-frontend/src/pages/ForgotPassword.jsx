@@ -1,37 +1,23 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import api from "../api/axios";
 
 function ForgotPassword() {
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setMessage("");
     setError("");
-    setSuccess("");
-
-    if (newPassword !== confirmPassword) {
-      setError("New password and confirm password must match");
-      return;
-    }
-
     setLoading(true);
     try {
-      await api.post("/auth/forgot-password", {
-        email,
-        newPassword,
-        confirmPassword,
-      });
-      setSuccess("Password changed successfully. Redirecting to login...");
-      setTimeout(() => navigate("/login"), 1200);
+      const { data } = await api.post("/auth/forgot-password", { email });
+      setMessage(typeof data === "string" ? data : "If an account exists for that email, a reset link will be sent shortly.");
     } catch (err) {
-      setError(err?.response?.data?.message || "Failed to reset password");
+      setError(err?.response?.data?.message || "Password recovery is temporarily unavailable. Please try again later.");
     } finally {
       setLoading(false);
     }
@@ -40,59 +26,20 @@ function ForgotPassword() {
   return (
     <div className="flex items-center justify-center py-16">
       <div className="max-w-md w-full bg-white shadow-lg rounded-2xl p-8">
-        <h1 className="text-2xl font-bold mb-2 text-center text-text-primary">Forgot Password</h1>
-        <p className="text-sm text-slate-500 text-center mb-6">
-          Enter your email and set a new password.
-        </p>
-
-        {error && <p className="text-red-500 mb-4 text-sm">{error}</p>}
-        {success && <p className="text-green-600 mb-4 text-sm">{success}</p>}
-
+        <h1 className="text-2xl font-bold mb-2 text-center text-text-primary">Reset your password</h1>
+        <p className="text-sm text-slate-600 text-center mb-6">Enter your account email. If it matches an account, we will send a secure reset link.</p>
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full border rounded-lg p-3 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            required
-          />
-
-          <input
-            type="password"
-            placeholder="New Password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="w-full border rounded-lg p-3 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            required
-            minLength={6}
-          />
-
-          <input
-            type="password"
-            placeholder="Confirm Password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full border rounded-lg p-3 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            required
-            minLength={6}
-          />
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-primary text-white py-3 rounded-lg transition hover:bg-accent disabled:opacity-60"
-          >
-            {loading ? "Updating..." : "Change password"}
+          <input type="email" autoComplete="email" placeholder="Email address" value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="w-full border rounded-lg p-3 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" required />
+          {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
+          {message && <p role="status" className="text-green-700 text-sm">{message}</p>}
+          <button type="submit" disabled={loading}
+            className="w-full bg-primary text-white py-3 rounded-lg transition hover:bg-accent disabled:opacity-60">
+            {loading ? "Sending..." : "Send reset link"}
           </button>
         </form>
-
-        <p className="text-sm text-slate-600 mt-4 text-center">
-          Remembered your password?{" "}
-          <Link to="/login" className="text-primary hover:underline font-semibold">
-            Back to login
-          </Link>
-        </p>
+        <p className="text-sm text-center mt-6"><Link to="/login" className="text-primary hover:underline font-semibold">Back to login</Link></p>
       </div>
     </div>
   );

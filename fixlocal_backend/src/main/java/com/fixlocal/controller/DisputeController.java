@@ -54,8 +54,8 @@ public class DisputeController {
     }
 
     @GetMapping("/booking/{bookingId}")
-    public ResponseEntity<List<Dispute>> getDisputesByBookingId(@PathVariable String bookingId) {
-        return ResponseEntity.ok(disputeService.getDisputesByBookingId(bookingId));
+    public ResponseEntity<List<Dispute>> getDisputesByBookingId(@PathVariable String bookingId, Authentication authentication) {
+        return ResponseEntity.ok(disputeService.getDisputesByBookingId(bookingId, authentication));
     }
 
     @GetMapping("/mine")

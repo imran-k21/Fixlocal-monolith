@@ -13,9 +13,6 @@ export async function reverseGeocodeCity(latitude, longitude) {
   });
 
   const response = await fetch(`${NOMINATIM_ENDPOINT}?${params.toString()}`, {
-    headers: {
-      "User-Agent": "FixLocalApp/1.0 (contact@fixlocal.example)",
-    },
   });
 
   if (!response.ok) {

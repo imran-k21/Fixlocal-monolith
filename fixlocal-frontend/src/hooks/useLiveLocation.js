@@ -72,7 +72,9 @@ export function useLiveLocation(bookingId, { enabled = true } = {}) {
       if (subscriptionRef.current) {
         try {
           subscriptionRef.current.unsubscribe();
-        } catch {}
+        } catch {
+          // The socket may already be closed; cleanup should continue.
+        }
       }
       disconnectClient(clientRef.current);
       subscriptionRef.current = null;

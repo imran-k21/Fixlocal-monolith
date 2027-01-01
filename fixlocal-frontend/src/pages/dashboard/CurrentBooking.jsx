@@ -10,7 +10,6 @@ import { useCurrentBooking } from "../../hooks/useCurrentBooking";
 
 function CurrentBooking() {
   const {
-    bookings,
     loading,
     refresh,
     actionNotice,

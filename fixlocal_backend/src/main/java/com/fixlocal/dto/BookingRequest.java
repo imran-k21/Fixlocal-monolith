@@ -16,6 +16,7 @@ public class BookingRequest {
 
     private String serviceDescription;
 
+    @NotNull(message = "Offer amount is required")
     @Positive(message = "Offered price must be positive")
     private Double offerAmount;
 
@@ -23,8 +24,12 @@ public class BookingRequest {
     private String userCity;
 
     @NotNull(message = "User latitude is required")
+    @jakarta.validation.constraints.DecimalMin(value = "-90.0")
+    @jakarta.validation.constraints.DecimalMax(value = "90.0")
     private Double userLatitude;
 
     @NotNull(message = "User longitude is required")
+    @jakarta.validation.constraints.DecimalMin(value = "-180.0")
+    @jakarta.validation.constraints.DecimalMax(value = "180.0")
     private Double userLongitude;
 }

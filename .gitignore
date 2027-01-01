@@ -30,6 +30,7 @@ Thumbs.db
 *.log
 
 # Temporary files
+**/java.zip
 temp/
 temp.html
 

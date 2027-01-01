@@ -54,6 +54,7 @@ public class TradespersonService {
         Pageable pageable = PageRequest.of(page, size);
 
         Page<User> users;
+        Pageable unpaged = Pageable.unpaged();
 
         // ⭐ SEARCH WITH OCCUPATION
         if (occupation != null && !occupation.isBlank()) {
@@ -64,7 +65,7 @@ public class TradespersonService {
                             city,
                             occupation,
                             Status.AVAILABLE,
-                            pageable
+                            unpaged
                     );
 
         }
@@ -77,7 +78,7 @@ public class TradespersonService {
                             Role.TRADESPERSON,
                             city,
                             Status.AVAILABLE,
-                            pageable
+                            unpaged
                     );
         }
 
@@ -95,7 +96,10 @@ public class TradespersonService {
                 ))
                 .toList();
 
-        return new PageImpl<>(dtoList, pageable, users.getTotalElements());
+        long total = dtoList.size();
+        int from = Math.min(Math.max(page, 0) * size, dtoList.size());
+        int to = Math.min(from + size, dtoList.size());
+        return new PageImpl<>(dtoList.subList(from, to), pageable, total);
     }
 
     // ======================================================

@@ -1,35 +1,45 @@
 # Verification Checklist
 
-This guide documents the manual checks performed for the new dispute workflow and live navigation enhancements.
+Use separate customer, tradesperson, and admin accounts. Provision the admin with the protected environment variables documented in the root README.
 
-## 1. Dispute submission (user dashboard)
-1. Log in as a regular user with at least one completed or active booking.
-2. From **Dashboard → My Bookings**, choose a booking card and click **Report an Issue**.
-3. Fill in the reason & desired outcome, submit, and confirm the success toast.
-4. Check the browser network tab to ensure a `POST /api/disputes` request returns `200`.
-5. Refresh the **Admin → Disputes** page and confirm the new entry is listed with status `OPEN`.
+## Authentication and authorization
+1. Register as USER and TRADESPERSON. Verify public registration rejects role ADMIN.
+2. Verify a blocked account's existing JWT receives 401 on protected REST routes and cannot establish a STOMP connection.
+3. Verify forgot-password returns 410 Gone; an email address alone cannot change an account password.
+4. Confirm the configured admin account is created only from FIXLOCAL_ADMIN_EMAIL and FIXLOCAL_ADMIN_PASSWORD.
 
-## 2. Dispute submission (tradesperson dashboard)
-1. Log in as a tradesperson with an assigned booking.
-2. Open the booking card and click **Report an Issue**.
-3. Verify the modal submits successfully and the Admin disputes table refreshes with the added reporter ID.
+## Booking and offers
+1. Verify unapproved tradespeople do not appear in search and cannot be booked.
+2. Create a booking with the customer's service address and an explicit positive offer amount.
+3. Submit a counter-offer. Confirm the booking price does not change until the other participant accepts the latest offer.
+4. Confirm older offers cannot be accepted and a tradesperson cannot bypass a customer's pending response using direct Accept.
+5. Complete a booking and verify completedJobs increments, currentBookingId is cleared, and a tradesperson who was OFFLINE is not forced online.
 
-## 3. Admin dispute management
-1. Visit **Dashboard → Disputes** as an admin.
-2. Confirm the table loads without errors and the status dropdown updates a dispute via `PATCH /api/disputes/{id}`.
-3. Refresh to ensure persisted status updates match MongoDB documents.
+## Chat, disputes, payments and WebSockets
+1. Confirm only booking participants can fetch a conversation, messages, attachments, and booking disputes.
+2. Confirm reporterId supplied by a client is ignored; the authenticated participant is recorded.
+3. Confirm only the customer who owns a booking can initiate/authorize demo payment and only an admin can record capture/refund.
+4. Confirm payment amount must equal the agreed booking price and transitions follow INITIATED → AUTHORIZED → CAPTURED → REFUNDED.
+5. Attempt STOMP CONNECT without a token and SUBSCRIBE to another user's notification, booking, location, and chat topics. Each must be rejected.
+6. Confirm booking participants can subscribe to their own live location and chat topics.
+7. Confirm attachment responses never expose server storage paths.
 
-## 4. Live navigation sharing (tradesperson)
-1. Log in as a tradesperson with an `EN_ROUTE` booking and open the location panel.
-2. Click **Use my GPS**, then **Start navigation sharing**.
-3. Observe periodic `POST /bookings/{id}/location` calls every ~10 seconds and a route polyline rendered on the embedded map.
-4. Stop sharing and confirm the status pill switches to "Stopped automatic sharing.".
+## Frontend and operations
+1. Refresh a protected dashboard route; auth must restore the stored session before redirect decisions.
+2. Toggle the sidebar while viewing a form; local page state must remain intact.
+3. Verify a 401 from a protected API clears the local session.
+4. Confirm frontend .env.example uses VITE_WS_BASE_URL with an http:// URL.
+5. Verify CORS and SockJS work from configured production origins.
+6. Verify uploads above 5 MB return 413 and malformed JSON/enum values return 400.
+7. Confirm booking address, city, price and coordinates are saved correctly; location updates write lastKnownLatitude/Longitude.
 
-## 5. User live tracking distance readout
-1. Log in as the booking user while the tradesperson is sharing live location.
-2. Ensure the live tracking card displays:
-   - Updated map markers for tradesperson and destination.
-   - A blue status pill when updates are fresh.
-   - The distance badge text `≈ X.XX km away from your location` updating as new positions stream in.
+## Limitations
+- Password reset is intentionally disabled until an email-delivered, single-use, expiring reset token is implemented.
+- Payment tracking is simulated only. No payment gateway or escrow is integrated.
+- Search's secondary filters are applied after loading all city/occupation matches. Pagination is accurate but this approach may need a geospatial query/index for scale.
+- Run backend tests and frontend build/lint before merging.
 
-All checks above passed locally on 2026-03-28.
+
+## Deferred production items
+
+The following are not claimed as complete: HttpOnly cookie/CSRF token storage migration, secure email reset tokens, real payment gateway/escrow, booking scheduling, real-time chat/notification UI subscriptions, atomic review-average aggregation, indexed geo search at scale, and replacing/contracting external free geocoding/routing services.

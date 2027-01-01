@@ -71,6 +71,7 @@ class BookingServiceNegotiationTest {
                 .build();
 
         booking.setOfferHistory(new ArrayList<>(List.of(initialOffer)));
+        booking.setPrice(100.0);
 
         mockLoggedInUser(TRADES_EMAIL, Role.TRADESPERSON, booking.getTradespersonId());
 
@@ -90,7 +91,7 @@ class BookingServiceNegotiationTest {
         assertThat(booking.getOfferHistory()).hasSize(2);
         assertThat(booking.getLastOfferBy()).isEqualTo(OfferSide.TRADESPERSON);
         assertThat(booking.getAwaitingResponseFrom()).isEqualTo(OfferSide.USER);
-        assertThat(booking.getPrice()).isEqualTo(150.0);
+        assertThat(booking.getPrice()).isEqualTo(100.0);
 
         verify(notificationService).createNotification(eq(booking.getUserId()), anyString(), eq(NotificationType.OFFER_SUBMITTED));
     }

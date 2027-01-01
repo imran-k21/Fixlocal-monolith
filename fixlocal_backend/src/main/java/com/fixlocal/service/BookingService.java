@@ -63,18 +63,41 @@ public class BookingService {
     }
 
     public Booking initiatePayment(String bookingId, double amount) {
+        User actor = getLoggedInUser();
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        if (actor.getRole() != Role.USER || !booking.getUserId().equals(actor.getId())) {
+            throw new UnauthorizedException("Only the customer who owns this booking can initiate payment");
+        }
+        if (amount <= 0 || Math.abs(amount - booking.getPrice()) > 0.01) {
+            throw new BadRequestException("Payment amount must match the agreed booking price");
+        }
         return escrowService.initiatePayment(bookingId, amount);
     }
 
     public Booking authorizePayment(String bookingId) {
+        User actor = getLoggedInUser();
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        if (actor.getRole() != Role.USER || !booking.getUserId().equals(actor.getId())) {
+            throw new UnauthorizedException("Only the customer who owns this booking can authorize payment");
+        }
         return escrowService.authorizePayment(bookingId);
     }
 
     public Booking capturePayment(String bookingId) {
+        User actor = getLoggedInUser();
+        if (actor.getRole() != Role.ADMIN) {
+            throw new UnauthorizedException("Only an administrator can record a demo payment capture");
+        }
         return escrowService.capturePayment(bookingId);
     }
 
     public Booking refundPayment(String bookingId) {
+        User actor = getLoggedInUser();
+        if (actor.getRole() != Role.ADMIN) {
+            throw new UnauthorizedException("Only an administrator can record a demo refund");
+        }
         return escrowService.refundPayment(bookingId);
     }
 
@@ -98,6 +121,9 @@ public class BookingService {
 
         if (tradesperson.getRole() != Role.TRADESPERSON) {
             throw new BadRequestException("Selected user is not a tradesperson");
+        }
+        if (!tradesperson.isVerified()) {
+            throw new ConflictException("This tradesperson has not completed admin verification yet");
         }
 
         if (tradesperson.isBlocked()) {
@@ -197,7 +223,6 @@ public class BookingService {
         booking.setAwaitingResponseFrom(actorSide == OfferSide.USER
                 ? OfferSide.TRADESPERSON
                 : OfferSide.USER);
-        booking.setPrice(request.getAmount());
 
         bookingRepository.save(booking);
 
@@ -219,10 +244,18 @@ public class BookingService {
 
         validateOfferState(booking, actor);
 
+        if (booking.getAcceptedOfferId() != null && !booking.getAcceptedOfferId().isBlank()) {
+            throw new ConflictException("An offer has already been accepted");
+        }
         PriceOffer offer = booking.getOfferHistory().stream()
                 .filter(o -> o.getId().equals(offerId))
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Offer not found"));
+        PriceOffer latestOffer = booking.getOfferHistory().isEmpty() ? null
+                : booking.getOfferHistory().get(booking.getOfferHistory().size() - 1);
+        if (latestOffer == null || !latestOffer.getId().equals(offerId)) {
+            throw new ConflictException("Only the latest offer can be accepted");
+        }
 
         OfferSide actorSide = actor.getRole() == Role.USER
                 ? OfferSide.USER
@@ -230,6 +263,9 @@ public class BookingService {
 
         if (offer.getOfferedBy() == actorSide) {
             throw new ConflictException("You cannot accept your own offer");
+        }
+        if (booking.getAwaitingResponseFrom() != actorSide) {
+            throw new ConflictException("It is not your turn to accept this offer");
         }
 
         offer.setAccepted(true);
@@ -297,13 +333,24 @@ public class BookingService {
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new BadRequestException("Only pending bookings can be accepted");
         }
+        boolean negotiatedOfferAccepted = booking.getAcceptedOfferId() != null
+                && !booking.getAcceptedOfferId().isBlank();
+        if (booking.getOfferHistory() != null && booking.getOfferHistory().size() > 1
+                && !negotiatedOfferAccepted) {
+            throw new ConflictException("A negotiated offer must be explicitly accepted");
+        }
+        if (booking.getAwaitingResponseFrom() == OfferSide.USER) {
+            throw new ConflictException("The customer's response to the latest counter-offer is pending");
+        }
 
         Query query = new Query(
                 Criteria.where("_id").is(loggedInUser.getId())
                         .and("status").is(Status.AVAILABLE)
         );
 
-        Update update = new Update().set("status", Status.BUSY);
+        Update update = new Update().set("status", Status.BUSY)
+                .set("available", false)
+                .set("currentBookingId", bookingId);
 
         UpdateResult result = mongoTemplate.updateFirst(query, update, User.class);
 
@@ -311,6 +358,14 @@ public class BookingService {
             throw new ConflictException("You already have an active booking");
         }
 
+        if (!negotiatedOfferAccepted && booking.getOfferHistory() != null && !booking.getOfferHistory().isEmpty()) {
+            PriceOffer initialOffer = booking.getOfferHistory().get(0);
+            initialOffer.setAccepted(true);
+            initialOffer.setAcceptedBy(OfferSide.TRADESPERSON);
+            initialOffer.setAcceptedAt(LocalDateTime.now());
+            booking.setAcceptedOfferId(initialOffer.getId());
+            booking.setPrice(initialOffer.getAmount());
+        }
         booking.setStatus(BookingStatus.ACCEPTED);
         booking.setAcceptedAt(LocalDateTime.now());
 
@@ -405,11 +460,12 @@ public class BookingService {
 
         Query query = new Query(
                 Criteria.where("_id").is(loggedInUser.getId())
-                        .and("status").in(Status.BUSY, Status.OFFLINE)
+                        .and("status").is(Status.BUSY)
         );
-
-        Update update = new Update().set("status", Status.AVAILABLE);
-
+        Update update = new Update().set("status", Status.AVAILABLE)
+                .set("available", true)
+                .unset("currentBookingId")
+                .inc("completedJobs", 1);
         mongoTemplate.updateFirst(query, update, User.class);
 
         Booking saved = bookingRepository.save(booking);
@@ -481,8 +537,9 @@ public class BookingService {
                             .and("status").is(Status.BUSY)
             );
 
-            Update update = new Update().set("status", Status.AVAILABLE);
-
+            Update update = new Update().set("status", Status.AVAILABLE)
+                    .set("available", true)
+                    .unset("currentBookingId");
             mongoTemplate.updateFirst(query, update, User.class);
         }
 
@@ -663,8 +720,6 @@ public class BookingService {
         booking.setStatus(BookingStatus.EN_ROUTE);
         booking.setEnRouteAt(LocalDateTime.now());
 
-        userRepository.save(loggedInUser);
-
         Booking saved = bookingRepository.save(booking);
 
         notificationService.createNotification(
@@ -758,6 +813,11 @@ public class BookingService {
         liveLocation.setUpdatedAt(now);
 
         liveLocationRepository.save(liveLocation);
+        Query userLocationQuery = new Query(Criteria.where("_id").is(loggedInUser.getId()));
+        Update userLocationUpdate = new Update()
+                .set("lastKnownLatitude", latitude)
+                .set("lastKnownLongitude", longitude);
+        mongoTemplate.updateFirst(userLocationQuery, userLocationUpdate, User.class);
 
         LiveLocationEvent event = LiveLocationEvent.builder()
                 .bookingId(bookingId)

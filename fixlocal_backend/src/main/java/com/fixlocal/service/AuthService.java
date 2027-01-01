@@ -19,35 +19,32 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 @Slf4j
 public class AuthService {
-
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final UserService userService;
+    private final PasswordResetService passwordResetService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-
         String email = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) throw new ConflictException("Email already exists");
 
-        if (userRepository.existsByEmail(email)) {
-            throw new ConflictException("Email already exists");
+        Role requestedRole;
+        try {
+            requestedRole = request.getRole() == null ? Role.USER : Role.valueOf(request.getRole().trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Role must be USER or TRADESPERSON");
         }
-
-        if (request.getRole() == null) {
-            throw new BadRequestException("Role is required");
+        if (requestedRole == Role.ADMIN) {
+            throw new BadRequestException("Admin accounts cannot be created through public registration");
         }
-
-        if (request.getPassword() == null || request.getPassword().length() < 6) {
-            throw new BadRequestException("Password must be at least 6 characters");
+        if (request.getPassword() == null || request.getPassword().length() < 8) {
+            throw new BadRequestException("Password must be at least 8 characters");
         }
-
-        if (request.getRole() == Role.TRADESPERSON) {
-            if (request.getOccupation() == null || request.getWorkingCity() == null) {
-                throw new BadRequestException(
-                        "Occupation and working city required for tradesperson"
-                );
-            }
+        if (requestedRole == Role.TRADESPERSON
+                && (request.getOccupation() == null || request.getWorkingCity() == null)) {
+            throw new BadRequestException("Occupation and working city required for tradesperson");
         }
 
         User user = User.builder()
@@ -55,69 +52,41 @@ public class AuthService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phone(request.getPhone())
-                .role(request.getRole())
+                .role(requestedRole)
                 .occupation(request.getOccupation())
                 .workingCity(request.getWorkingCity())
                 .experience(request.getExperience() != null ? request.getExperience() : 0)
-                .status(request.getRole() == Role.TRADESPERSON ? Status.AVAILABLE : null)
+                .status(requestedRole == Role.TRADESPERSON ? Status.AVAILABLE : null)
                 .createdAt(LocalDateTime.now())
                 .blocked(false)
+                .verified(false)
                 .build();
 
         userRepository.save(user);
-
         String token = jwtService.generateToken(email);
-
         log.info("New user registered: {}", email);
-
-        return AuthResponse.builder()
-                .token(token)
-                .type("Bearer")
-                .user(userService.mapToDTO(user))
-                .build();
+        return AuthResponse.builder().token(token).type("Bearer").user(userService.mapToDTO(user)).build();
     }
 
     public AuthResponse login(LoginRequest request) {
-
         String email = request.getEmail().trim().toLowerCase();
-
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
-
-        if (user.isBlocked()) {
-            throw new UnauthorizedException("Your account is blocked");
-        }
-
-        if (request.getPassword() == null ||
-                !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (request.getPassword() == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new UnauthorizedException("Invalid credentials");
         }
+        if (user.isBlocked()) throw new UnauthorizedException("Your account is blocked");
 
         String token = jwtService.generateToken(email);
-
         log.info("User logged in: {}", email);
-
-        return AuthResponse.builder()
-                .token(token)
-                .type("Bearer")
-                .user(userService.mapToDTO(user))
-                .build();
+        return AuthResponse.builder().token(token).type("Bearer").user(userService.mapToDTO(user)).build();
     }
 
-    @Transactional
-    public void forgotPassword(ForgotPasswordRequest request) {
-        String email = request.getEmail().trim().toLowerCase();
+    public String requestPasswordReset(ForgotPasswordRequest request) {
+        return passwordResetService.requestReset(request.getEmail());
+    }
 
-        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
-            throw new BadRequestException("New password and confirm password must match");
-        }
-
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        userRepository.save(user);
-
-        log.info("Password reset completed for {}", email);
+    public void resetPassword(ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
     }
 }

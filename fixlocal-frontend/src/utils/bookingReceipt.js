@@ -6,7 +6,7 @@ const escapeHtml = (value) =>
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
+    .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
 const formatDateTime = (value) => {
@@ -54,8 +54,6 @@ const buildReceiptMarkup = (booking) => {
     { label: "Status", value: booking?.status?.replaceAll("_", " ") },
     { label: "Service", value: booking?.serviceDescription },
     { label: "Address", value: booking?.serviceAddress },
-    { label: "Start Time", value: formatDateTime(booking?.bookingStartTime) },
-    { label: "End Time", value: formatDateTime(booking?.bookingEndTime) },
   ]);
 
   const customerRows = toRows([
@@ -190,7 +188,7 @@ const buildReceiptMarkup = (booking) => {
           : ""}
 
         <footer class="receipt-footer">
-          This is a system-generated e-receipt from FixLocal and can be kept as proof of service completion and payment summary.
+          This is a FixLocal booking summary. Payment status is simulated and this document is not proof of a real payment.
         </footer>
       </section>
     </article>

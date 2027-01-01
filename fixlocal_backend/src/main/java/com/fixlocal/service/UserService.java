@@ -5,12 +5,14 @@ import com.fixlocal.dto.ServiceOfferingRequest;
 import com.fixlocal.dto.UpdateUserRequest;
 import com.fixlocal.dto.UserResponseDTO;
 import com.fixlocal.exception.ResourceNotFoundException;
+import com.fixlocal.exception.ConflictException;
 import com.fixlocal.exception.UnauthorizedException;
 import com.fixlocal.model.Role;
 import com.fixlocal.model.ServiceOffering;
 import com.fixlocal.model.Status;
 import com.fixlocal.model.User;
 import com.fixlocal.repository.UserRepository;
+import com.fixlocal.repository.BookingRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ import java.util.stream.Collectors;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final BookingRepository bookingRepository;
 
     public UserResponseDTO getMyProfile(String email) {
         User user = findByEmailOrThrow(email);
@@ -58,6 +61,13 @@ public class UserService {
     public UserResponseDTO toggleAvailability(String email, boolean available) {
 
         User user = findByEmailOrThrow(email);
+        ensureTradesperson(user);
+        if (user.isBlocked()) {
+            throw new UnauthorizedException("Your account is blocked");
+        }
+        if (user.getStatus() == Status.BUSY) {
+            throw new ConflictException("Availability cannot be changed while you have an active booking");
+        }
 
         user.setAvailable(available);
         user.setStatus(available ? Status.AVAILABLE : Status.OFFLINE);
@@ -138,6 +148,9 @@ public class UserService {
     @Transactional
     public void deleteMyAccount(String email) {
         User user = findByEmailOrThrow(email);
+        if (bookingRepository.existsByUserIdOrTradespersonId(user.getId(), user.getId())) {
+            throw new ConflictException("Account deletion is unavailable while booking history exists; contact support for data anonymization");
+        }
         userRepository.deleteById(user.getId());
         log.info("Deleted account for user {}", user.getId());
     }

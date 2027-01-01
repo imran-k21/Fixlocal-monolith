@@ -13,6 +13,7 @@ function WorkerProfile() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [address, setAddress] = useState("");
+  const [offerAmount, setOfferAmount] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [fetchingSuggestions, setFetchingSuggestions] = useState(false);
@@ -26,6 +27,8 @@ function WorkerProfile() {
       try {
         const res = await api.get(`/tradespersons/${id}`);
         setWorker(res.data);
+        const suggestedPrice = res.data?.serviceOfferings?.[0]?.basePrice;
+        if (suggestedPrice != null) setOfferAmount(String(suggestedPrice));
       } catch (err) {
         setError("Failed to load tradesperson profile.");
       }
@@ -134,7 +137,11 @@ function WorkerProfile() {
       return;
     }
     if (!address.trim()) {
-      setError("Please provide your address before booking.");
+      setError("Please provide your service address before booking.");
+      return;
+    }
+    if (!Number.isFinite(Number(offerAmount)) || Number(offerAmount) <= 0) {
+      setError("Please enter a valid positive offer amount.");
       return;
     }
 
@@ -171,17 +178,12 @@ function WorkerProfile() {
       setSubmitting(true);
       setError("");
       setSuccess("");
-      const now = new Date();
-      const start = new Date(now.getTime() + 60 * 60 * 1000);
-      const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
       await bookingService.create({
         tradespersonId: id,
-        serviceAddress: worker?.workingCity || "Customer location",
+        serviceAddress: address.trim(),
         serviceDescription: `Booking with ${worker?.name || "tradesperson"}`,
-        bookingStartTime: start.toISOString(),
-        bookingEndTime: end.toISOString(),
-        offerAmount: worker?.rate || worker?.baseRate || 1000,
-        userCity: address,
+        offerAmount: Number(offerAmount),
+        userCity: worker?.workingCity || "",
         userLatitude: lat,
         userLongitude: lng,
       });
@@ -303,6 +305,22 @@ function WorkerProfile() {
                 </div>
               )}
             </div>
+            <label className="block text-sm text-text-secondary">
+              Your initial offer (₹)
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={offerAmount}
+                onChange={(event) => setOfferAmount(event.target.value)}
+                placeholder="Enter your offer"
+                className="mt-1 w-full border rounded-xl px-3 py-2 text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                required
+              />
+              {worker?.serviceOfferings?.[0]?.basePrice != null && (
+                <span className="text-xs text-slate-500">Suggested starting price from this tradesperson's service: ₹{worker.serviceOfferings[0].basePrice}</span>
+              )}
+            </label>
             <div className="space-y-3">
               <div className="flex flex-col gap-2">
                 <button
