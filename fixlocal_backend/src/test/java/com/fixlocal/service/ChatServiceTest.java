@@ -87,6 +87,17 @@ class ChatServiceTest {
     }
 
     @Test
+    void getOrCreateConversation_rejectsNonParticipant() {
+        User outsider = User.builder().id("outsider").email("outsider@mail.com").role(Role.USER).build();
+        when(bookingRepository.findById("booking-1")).thenReturn(Optional.of(booking));
+        when(userRepository.findByEmail("outsider@mail.com")).thenReturn(Optional.of(outsider));
+
+        assertThatThrownBy(() -> chatService.getOrCreateConversation("booking-1", "outsider@mail.com"))
+                .isInstanceOf(com.fixlocal.exception.UnauthorizedException.class);
+        verify(conversationRepository, never()).findByBookingId(anyString());
+    }
+
+    @Test
     void sendMessage_storesAttachmentAndPublishes() throws IOException {
 
         Conversation conversation = Conversation.builder()
