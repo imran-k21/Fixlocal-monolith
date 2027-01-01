@@ -7,7 +7,6 @@ import { services } from "./Home";
 const roles = [
   { value: "USER", label: "Customer" },
   { value: "TRADESPERSON", label: "Tradesperson" },
-  { value: "ADMIN", label: "Admin" },
 ];
 
 function Register() {
@@ -168,6 +167,7 @@ function Register() {
             placeholder="Password"
             className="border rounded-lg p-3 w-full focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             required
+            minLength={8}
           />
           <div className="md:col-span-2">
             <label className="flex flex-col text-sm">
