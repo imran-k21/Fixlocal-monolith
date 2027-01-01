@@ -122,6 +122,9 @@ public class BookingService {
         if (tradesperson.getRole() != Role.TRADESPERSON) {
             throw new BadRequestException("Selected user is not a tradesperson");
         }
+        if (!tradesperson.isVerified()) {
+            throw new ConflictException("This tradesperson has not completed admin verification yet");
+        }
 
         if (tradesperson.isBlocked()) {
             throw new ConflictException("Tradesperson account is blocked");
