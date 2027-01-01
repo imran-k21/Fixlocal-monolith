@@ -43,7 +43,7 @@ Events are published by `NotificationService`; there are no separate `BookingEve
 
 ## Security and configuration
 
-- Public registration permits only USER and TRADESPERSON. ADMIN is provisioned from `FIXLOCAL_ADMIN_EMAIL` and `FIXLOCAL_ADMIN_PASSWORD` at startup.
+- Public registration permits only USER and TRADESPERSON. ADMIN is provisioned from `FIXLOCAL_ADMIN_EMAIL` and `FIXLOCAL_ADMIN_PASSWORD` at startup. A one-time migration demotes and blocks legacy ADMIN accounts not matching that configured email.
 - Password reset is disabled (HTTP 410) until an email-delivered, single-use, expiring reset-token flow is implemented.
 - The JWT filter checks blocked accounts on every authenticated REST request. Blocked users receive 401 even when they have an unexpired token.
 - CORS and WebSocket origins are configured using `CORS_ALLOWED_ORIGINS` and `WS_ALLOWED_ORIGINS`.
