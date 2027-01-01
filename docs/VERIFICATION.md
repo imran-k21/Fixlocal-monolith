@@ -38,3 +38,8 @@ Use separate customer, tradesperson, and admin accounts. Provision the admin wit
 - Payment tracking is simulated only. No payment gateway or escrow is integrated.
 - Search's secondary filters are applied after loading all city/occupation matches. Pagination is accurate but this approach may need a geospatial query/index for scale.
 - Run backend tests and frontend build/lint before merging.
+
+
+## Deferred production items
+
+The following are not claimed as complete: HttpOnly cookie/CSRF token storage migration, secure email reset tokens, real payment gateway/escrow, booking scheduling, real-time chat/notification UI subscriptions, atomic review-average aggregation, indexed geo search at scale, and replacing/contracting external free geocoding/routing services.
