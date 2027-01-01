@@ -104,8 +104,11 @@ public class DisputeService {
 
         User requester = getAuthenticatedUser(authentication);
 
-        if (!isAdmin(requester) && !requester.getId().equals(existingDispute.getReporterId())) {
-            throw new UnauthorizedException("Only admins or the reporter can update disputes");
+        if (!isAdmin(requester) && !isParticipant(requester.getId(), existingDispute)) {
+            throw new UnauthorizedException("Only booking participants or admins can update disputes");
+        }
+        if (!isAdmin(requester) && updatedDispute.getStatus() != null) {
+            throw new UnauthorizedException("Only administrators can change dispute status");
         }
 
         if (updatedDispute.getStatus() != null) {
