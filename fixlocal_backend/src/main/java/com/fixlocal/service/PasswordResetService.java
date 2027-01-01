@@ -15,6 +15,8 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PasswordResetService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final String GENERIC_RESPONSE =
@@ -48,9 +51,13 @@ public class PasswordResetService {
     @Value("${spring.mail.username:}")
     private String mailFrom;
 
+    @Value("${spring.mail.host:}")
+    private String mailHost;
+
     public String requestReset(String emailAddress) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (mailSender == null || mailFrom == null || mailFrom.isBlank()
+        if (mailSender == null || mailHost == null || mailHost.isBlank()
+                || mailFrom == null || mailFrom.isBlank()
                 || frontendUrl == null || frontendUrl.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Password recovery email is not configured on this server");
@@ -86,7 +93,12 @@ public class PasswordResetService {
                 + "It expires in 15 minutes and can be used only once.\n\n"
                 + resetUrl + "\n\n"
                 + "If you did not request this, you can ignore this email.");
-        mailSender.send(message);
+        try {
+            mailSender.send(message);
+        } catch (MailException ex) {
+            tokenRepository.deleteByUserId(user.getId());
+            log.warn("Password reset email delivery failed; reset request remains undisclosed");
+        }
         return GENERIC_RESPONSE;
     }
 
