@@ -78,7 +78,7 @@ public class TradespersonService {
                             Role.TRADESPERSON,
                             city,
                             Status.AVAILABLE,
-                            pageable
+                            unpaged
                     );
         }
 
