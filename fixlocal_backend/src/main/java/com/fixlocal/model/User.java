@@ -91,7 +91,7 @@ public class User {
     private boolean blocked = false;
 
     @Builder.Default
-    private boolean verified = true;
+    private boolean verified = false;
 
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
