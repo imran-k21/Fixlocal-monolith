@@ -18,34 +18,34 @@ export const services = [
 
 const trustBadges = [
   {
-    title: "ID & Document Check",
-    copy: "Every pro uploads KYC documents that are revalidated quarterly.",
+    title: "Admin approval required",
+    copy: "Tradesperson profiles require manual admin approval before appearing in search. Document verification is not yet available.",
   },
   {
-    title: "Insurance Verified",
-    copy: "We request liability cover proof for high-risk trades like roofing.",
+    title: "Payment demo mode",
+    copy: "Payment status is simulated. FixLocal does not currently process or hold real money.",
   },
   {
-    title: "Real Reviews Only",
-    copy: "Ratings are tied to completed FixLocal bookings for authenticity.",
+    title: "Booking-linked reviews",
+    copy: "Reviews are accepted only for completed FixLocal bookings.",
   },
 ];
 
 const highlights = [
   {
-    label: "Trades screened",
-    value: "2,400+",
-    detail: "interviewed & identity verified",
+    label: "Tradesperson approval",
+    value: "Manual",
+    detail: "admin approval required",
   },
   {
-    label: "Jobs completed",
-    value: "18,000+",
-    detail: "with escrow protection",
+    label: "Payments",
+    value: "Demo",
+    detail: "no real funds processed",
   },
   {
-    label: "Avg. rating",
-    value: "4.8/5",
-    detail: "across all categories",
+    label: "Reviews",
+    value: "Booking-linked",
+    detail: "completed jobs only",
   },
 ];
 
@@ -62,8 +62,8 @@ const howItWorks = [
   },
   {
     step: "3",
-    title: "Track & pay securely",
-    copy: "Follow live ETA, release escrow only when you mark the job complete.",
+    title: "Track job progress",
+    copy: "Follow live location updates where enabled. Payment status is currently demo-only.",
   },
 ];
 
@@ -268,7 +268,7 @@ function Home() {
             Book trusted pros for any job
           </h1>
           <p className="text-lg text-white/90 mb-8">
-            Instant bookings, live tracking, secure payments, and in-app chat.
+            Bookings, live tracking, and in-app chat. Payment status is currently demo-only.
           </p>
 
           <div className="bg-white/10 backdrop-blur p-6 rounded-2xl flex flex-col md:flex-row gap-4">
@@ -475,19 +475,18 @@ function Home() {
         <div className="bg-primary text-white rounded-2xl p-6 shadow-lg">
           <h3 className="text-2xl font-bold">FixLocal Assurance</h3>
           <p className="text-white/80 mt-2">
-            Every booking includes ₹25,000 workmanship cover plus dispute mediation. Need help choosing a pro? Chat with FixLocal concierge on
-            WhatsApp or phone — we’ll shortlist the best matches for you.
+            FixLocal supports booking-linked dispute mediation. Payment tracking is simulated and no workmanship insurance or financial escrow is currently provided.
           </p>
           <ul className="mt-4 space-y-2 text-white/90">
-            <li>• Escrow-backed payments</li>
-            <li>• Mandatory background re-check every 6 months</li>
-            <li>• Instant rebooking if a pro cancels</li>
+            <li>• Admin approval for tradesperson profiles</li>
+            <li>• Booking-linked reviews</li>
+            <li>• Dispute reporting and messaging</li>
           </ul>
           <button
             onClick={() => navigate("/register")}
             className="mt-5 inline-flex items-center justify-center rounded-full bg-white text-primary font-semibold px-6 py-2"
           >
-            Become a verified pro
+            Create a tradesperson profile
           </button>
         </div>
       </section>
