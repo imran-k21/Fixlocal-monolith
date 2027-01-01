@@ -44,8 +44,8 @@ public class AuthService {
             throw new BadRequestException("Admin accounts cannot be created through public registration");
         }
 
-        if (request.getPassword() == null || request.getPassword().length() < 6) {
-            throw new BadRequestException("Password must be at least 6 characters");
+        if (request.getPassword() == null || request.getPassword().length() < 8) {
+            throw new BadRequestException("Password must be at least 8 characters");
         }
 
         if (requestedRole == Role.TRADESPERSON) {
@@ -110,20 +110,4 @@ public class AuthService {
                 .build();
     }
 
-    @Transactional
-    public void forgotPassword(ForgotPasswordRequest request) {
-        String email = request.getEmail().trim().toLowerCase();
-
-        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
-            throw new BadRequestException("New password and confirm password must match");
-        }
-
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        userRepository.save(user);
-
-        log.info("Password reset completed for {}", email);
-    }
 }
