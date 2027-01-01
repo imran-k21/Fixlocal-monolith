@@ -17,44 +17,36 @@ const icon = new L.Icon({
 function Recenter({ position }) {
   const map = useMap();
   useEffect(() => {
-    if (position) {
-      map.setView(position, map.getZoom(), { animate: true });
-    }
+    if (position) map.setView(position, map.getZoom(), { animate: true });
   }, [map, position]);
   return null;
 }
 
 function LiveLocationMap({ location, userAddress, stale, destination }) {
-  if (!location?.latitude || !location?.longitude) {
-    return (
-      <div className="border border-slate-200 rounded-2xl p-4 text-sm text-slate-600 bg-slate-50">
-        Awaiting live location updates from the tradesperson.
-      </div>
-    );
-  }
-
-  const position = [location.latitude, location.longitude];
+  const hasLocation = Number.isFinite(location?.latitude) && Number.isFinite(location?.longitude);
+  const position = hasLocation ? [location.latitude, location.longitude] : null;
   const hasDestination =
-    destination && destination.latitude && destination.longitude;
+    Number.isFinite(destination?.latitude) && Number.isFinite(destination?.longitude);
   const [routePoints, setRoutePoints] = useState([]);
   const [routeMeta, setRouteMeta] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState("");
 
   const fallbackRoute = useMemo(() => {
-    if (!hasDestination || !location) return [];
+    if (!hasDestination || !hasLocation) return [];
     return [
       [location.latitude, location.longitude],
       [destination.latitude, destination.longitude],
     ];
-  }, [destination, hasDestination, location]);
+  }, [destination?.latitude, destination?.longitude, hasDestination, hasLocation, location?.latitude, location?.longitude]);
 
   useEffect(() => {
-    if (!hasDestination) {
+    if (!hasDestination || !hasLocation) {
       setRoutePoints([]);
       setRouteMeta(null);
       setRouteError("");
-      return;
+      setRouteLoading(false);
+      return undefined;
     }
 
     const controller = new AbortController();
@@ -63,22 +55,17 @@ function LiveLocationMap({ location, userAddress, stale, destination }) {
     async function fetchRoute() {
       setRouteLoading(true);
       setRouteError("");
-
       const start = `${location.longitude},${location.latitude}`;
       const end = `${destination.longitude},${destination.latitude}`;
       const url = `${OSRM_ENDPOINT}/route/v1/driving/${start};${end}?overview=full&geometries=geojson`;
 
       try {
         const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) {
-          throw new Error("Unable to highlight navigation route");
-        }
-
+        if (!response.ok) throw new Error("Unable to highlight navigation route");
         const data = await response.json();
         if (data?.code === "Ok" && data?.routes?.length) {
           const route = data.routes[0];
           const coordinates = route.geometry?.coordinates?.map(([lng, lat]) => [lat, lng]) || [];
-
           if (isMounted) {
             setRoutePoints(coordinates);
             setRouteMeta({ distance: route.distance, duration: route.duration });
@@ -96,19 +83,24 @@ function LiveLocationMap({ location, userAddress, stale, destination }) {
           setRouteError("Unable to load route guidance. Showing straight-line distance.");
         }
       } finally {
-        if (isMounted) {
-          setRouteLoading(false);
-        }
+        if (isMounted) setRouteLoading(false);
       }
     }
 
     fetchRoute();
-
     return () => {
       isMounted = false;
       controller.abort();
     };
-  }, [destination?.latitude, destination?.longitude, hasDestination, location?.latitude, location?.longitude]);
+  }, [destination?.latitude, destination?.longitude, hasDestination, hasLocation, location?.latitude, location?.longitude]);
+
+  if (!hasLocation) {
+    return (
+      <div className="border border-slate-200 rounded-2xl p-4 text-sm text-slate-600 bg-slate-50">
+        Awaiting live location updates from the tradesperson.
+      </div>
+    );
+  }
 
   const polylineToRender = routePoints.length ? routePoints : fallbackRoute;
 
@@ -132,10 +124,7 @@ function LiveLocationMap({ location, userAddress, stale, destination }) {
           </Popup>
         </Marker>
         {hasDestination && (
-          <Marker
-            position={[destination.latitude, destination.longitude]}
-            icon={icon}
-          >
+          <Marker position={[destination.latitude, destination.longitude]} icon={icon}>
             <Popup>
               <div className="space-y-1">
                 <p className="font-semibold">User destination</p>
@@ -158,9 +147,7 @@ function LiveLocationMap({ location, userAddress, stale, destination }) {
           <div className="text-[11px] text-slate-500 space-y-1">
             {routeLoading && <p>Calculating best route…</p>}
             {!routeLoading && routeMeta && (
-              <p>
-                {`≈ ${(routeMeta.distance / 1000).toFixed(2)} km • ETA ${Math.max(1, Math.round(routeMeta.duration / 60))} min`}
-              </p>
+              <p>{`≈ ${(routeMeta.distance / 1000).toFixed(2)} km • ETA ${Math.max(1, Math.round(routeMeta.duration / 60))} min`}</p>
             )}
             {!routeLoading && !routeMeta && !routeError && fallbackRoute.length >= 2 && (
               <p>Showing straight-line distance until we can load a route.</p>
