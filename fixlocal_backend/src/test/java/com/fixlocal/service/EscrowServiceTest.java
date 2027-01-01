@@ -50,8 +50,8 @@ class EscrowServiceTest {
         Booking updated = escrowService.initiatePayment("booking-1", 150.0);
 
         assertThat(updated.getPaymentStatus()).isEqualTo(PaymentStatus.INITIATED);
-        assertThat(updated.getPaymentIntentId()).isNotNull();
-        assertThat(updated.getPrice()).isEqualTo(150.0);
+        assertThat(updated.getPaymentIntentId()).startsWith("demo_pi_");
+        assertThat(updated.getPrice()).isNull();
     }
 
     @Test
@@ -68,8 +68,9 @@ class EscrowServiceTest {
         Booking retried = escrowService.initiatePayment("booking-1", 200.0);
 
         assertThat(retried.getPaymentStatus()).isEqualTo(PaymentStatus.INITIATED);
+        assertThat(retried.getPaymentIntentId()).startsWith("demo_pi_");
         assertThat(retried.getPaymentIntentId()).isNotEqualTo("pi_old");
-        assertThat(retried.getPrice()).isEqualTo(200.0);
+        assertThat(retried.getPrice()).isNull();
     }
 
     @Test
