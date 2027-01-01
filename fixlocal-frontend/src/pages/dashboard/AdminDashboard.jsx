@@ -23,7 +23,7 @@ function usePaginatedList(fetcher) {
     return () => clearTimeout(handler);
   }, [search]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -34,11 +34,11 @@ function usePaginatedList(fetcher) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [fetcher, page, debouncedSearch]);
 
   useEffect(() => {
     load();
-  }, [page, fetcher, debouncedSearch]);
+  }, [load]);
 
   return {
     data,
