@@ -67,7 +67,7 @@ export function useCurrentBooking() {
         setChatLoading(false);
       }
     },
-    [bookingsData.userId, user?.id]
+    [user?.id]
   );
 
   const sendMessage = useCallback(
