@@ -35,8 +35,7 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(
-            @Valid @RequestBody ForgotPasswordRequest request) {
+    public ResponseEntity<Void> forgotPassword() {
 
         // Password changes are disabled until a one-time, email-verified reset flow is configured.
         return ResponseEntity.status(HttpStatus.GONE).build();
