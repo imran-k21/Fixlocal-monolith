@@ -330,6 +330,9 @@ public class BookingService {
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new BadRequestException("Only pending bookings can be accepted");
         }
+        if (booking.getOfferHistory() != null && booking.getOfferHistory().size() > 1) {
+            throw new ConflictException("A negotiated offer must be explicitly accepted");
+        }
         if (booking.getAwaitingResponseFrom() == OfferSide.USER) {
             throw new ConflictException("The customer's response to the latest counter-offer is pending");
         }
@@ -349,6 +352,14 @@ public class BookingService {
             throw new ConflictException("You already have an active booking");
         }
 
+        if (booking.getOfferHistory() != null && !booking.getOfferHistory().isEmpty()) {
+            PriceOffer initialOffer = booking.getOfferHistory().get(booking.getOfferHistory().size() - 1);
+            initialOffer.setAccepted(true);
+            initialOffer.setAcceptedBy(OfferSide.TRADESPERSON);
+            initialOffer.setAcceptedAt(LocalDateTime.now());
+            booking.setAcceptedOfferId(initialOffer.getId());
+            booking.setPrice(initialOffer.getAmount());
+        }
         booking.setStatus(BookingStatus.ACCEPTED);
         booking.setAcceptedAt(LocalDateTime.now());
 
