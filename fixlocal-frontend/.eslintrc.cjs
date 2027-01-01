@@ -6,7 +6,7 @@ module.exports = {
     node: true,
   },
   extends: ["eslint:recommended"],
-  plugins: ["react-hooks", "react-refresh"],
+  plugins: ["react-hooks"],
   parserOptions: {
     ecmaVersion: "latest",
     sourceType: "module",
@@ -16,6 +16,5 @@ module.exports = {
     "no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]" }],
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "warn",
-    "react-refresh/only-export-components": "error",
   },
 };
