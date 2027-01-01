@@ -42,15 +42,29 @@ public class ChatService {
     private final SimpMessagingTemplate messagingTemplate;
     private final AttachmentStorageService attachmentStorageService;
 
-    public Conversation getOrCreateConversation(String bookingId) {
-
+    public Conversation getOrCreateConversation(String bookingId, String requesterEmail) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        var requester = userRepository.findByEmail(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (!Objects.equals(requester.getId(), booking.getUserId())
+                && !Objects.equals(requester.getId(), booking.getTradespersonId())) {
+            throw new UnauthorizedException("Not part of this booking conversation");
+        }
         return conversationRepository.findByBookingId(bookingId)
                 .orElseGet(() -> createConversation(bookingId));
     }
 
-    public Page<ChatMessage> getMessages(String conversationId, int page, int size) {
-
-        Pageable pageable = PageRequest.of(page, size);
+    public Page<ChatMessage> getMessages(String conversationId, int page, int size, String requesterEmail) {
+        var requester = userRepository.findByEmail(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
+        if (!Objects.equals(requester.getId(), conversation.getUserId())
+                && !Objects.equals(requester.getId(), conversation.getTradespersonId())) {
+            throw new UnauthorizedException("Not part of this conversation");
+        }
+        Pageable pageable = PageRequest.of(page, Math.min(Math.max(size, 1), 100));
         return chatMessageRepository
                 .findByConversationIdOrderByCreatedAtDesc(conversationId, pageable);
     }
@@ -70,7 +84,7 @@ public class ChatService {
             throw new UnauthorizedException("Not part of this booking conversation");
         }
 
-        Conversation conversation = getOrCreateConversation(bookingId);
+        Conversation conversation = getOrCreateConversation(bookingId, senderEmail);
 
         ChatMessage.AttachmentMetadata attachmentMetadata = null;
         MultipartFile attachment = request.getAttachment();
