@@ -1,86 +1,74 @@
-## FixLocal Backend Architecture
+# FixLocal Backend Architecture
 
-### 1. Platform Overview
+## Platform overview
 
-FixLocal is a location-aware marketplace that connects end users with local tradespeople (electricians, plumbers, carpenters, etc.). The backend is built with Spring Boot 3, secured with JWT, and stores domain data in MongoDB. Real-time interactions (booking lifecycle events, live location streaming, unread notifications) are delivered over STOMP WebSockets.
+FixLocal is a marketplace for customers and local tradespeople. The backend uses Spring Boot 3.5, Java 17, Spring Security, MongoDB, REST APIs and STOMP over SockJS.
 
-### 2. Layered System Design
+## Layering
 
-| Layer | Responsibilities | Key Packages |
-|-------|------------------|--------------|
-| **API** | REST + WebSocket endpoints, request validation, DTO marshalling | `com.fixlocal.controller`, `com.fixlocal.websocket` |
-| **Application Services** | Orchestrate domain workflows, enforce invariants, publish booking/location events | `com.fixlocal.service` |
-| **Domain Model** | Rich MongoDB aggregates, enumerations, DTO mappers | `com.fixlocal.model`, `com.fixlocal.dto` |
-| **Infrastructure** | Mongo repositories, security, WebSocket config, background jobs | `com.fixlocal.repository`, `com.fixlocal.config`, `com.fixlocal.security` |
+| Layer | Responsibilities |
+|---|---|
+| Controllers | REST endpoints, request validation and response DTOs |
+| Services | Booking, offer, chat, dispute, notification and user workflows |
+| Domain | MongoDB documents, enums and DTOs |
+| Infrastructure | Repositories, JWT filter, CORS, WebSocket configuration and storage |
 
-### 3. Core Domain Aggregates
+## Core domain
 
-* **User** – Represents both end users and tradespersons. Important fields:
-  * `role`, `workingCity`, `occupation`, `experience`, `status`, `available`, `verified`, `blocked`
-  * `currentBookingId` – ties an active booking to a tradesperson
-  * `averageRating`, `totalReviews`, `completedJobs`
-  * `profileImage`, `bio`, `phone`
+- **User:** customer, tradesperson or administrator. Tradesperson profiles start unverified. A one-time startup migration revokes legacy default verification flags; administrators must approve them again.
+- **Booking:** service address, description, agreed offer price, offer history, status, participants and lifecycle timestamps. Scheduling windows and overlap detection are not implemented.
+- **PriceOffer:** offers alternate between the two booking participants. Counter-offers do not change the booking's agreed price until the latest offer is accepted.
+- **Chat:** one conversation per booking; only the booking's customer and tradesperson may read it or subscribe to its topic. Attachment storage paths are not returned in API payloads.
+- **Dispute:** reporter identity is derived from the authenticated account. Only booking participants can create or view a booking dispute; administrators can manage resolution status.
+- **Payment:** payment status and demo reference only. There is no payment gateway, escrow, capture or refund of real funds.
+- **LiveLocation:** latest coordinates are stored with a TTL record and copied to the tradesperson's last-known coordinates for radius search.
 
-* **Booking** – User request for a service at a location/time window.
-  * Booking lifecycle: `PENDING → ACCEPTED → EN_ROUTE → ARRIVED → COMPLETED` with side branches to `REJECTED` or `CANCELLED`.
-  * Contains service metadata (address, description, negotiated price) and cancellation details.
-  * Dynamic pricing: bookings keep a full `offerHistory` of `PriceOffer` entries, track who made the latest offer, and indicate whose response is pending so counter-offers alternate. Accepting an offer marks it as final and sets the booking price while still in `PENDING` state.
+## Booking lifecycle
 
-* **Tradesperson profile** – Users with `TRADESPERSON` role can curate:
-  * `skillTags` (up to 15) describing specialties for search/filtering.
-  * `serviceOfferings` collection with per-service name, description, base price, and duration; managed via `/api/v1/users/me/services` CRUD APIs.
+`PENDING → ACCEPTED → EN_ROUTE → ARRIVED → COMPLETED`, with `REJECTED` and `CANCELLED` branches.
 
-* **Review** – Immutable feedback tied to a completed booking.
+Tradesperson acceptance atomically claims an AVAILABLE user record, marks it BUSY and stores `currentBookingId`. Completion increments `completedJobs`, clears the active booking reference and returns a BUSY tradesperson to AVAILABLE. An OFFLINE tradesperson is not forced online.
 
-* **Notification** – Persistent audit of important events (`BOOKING_CREATED`, `BOOKING_ACCEPTED`, …) with read/unread status.
+## Real-time topics
 
-* **Conversation & ChatMessage** – Booking-scoped conversations streaming over `/topic/chat/{conversationId}` with attachment metadata for compliance/audit.
+The SockJS endpoint is `/ws`. STOMP CONNECT requires a valid JWT in the native `Authorization: Bearer <token>` header. SUBSCRIBE is authorized per destination:
 
-* **Escrow/Payment** – Booking tracks `paymentStatus` and `paymentIntentId` with state machine (INITIATED → AUTHORIZED → CAPTURED/REFUNDED). `EscrowService` enforces capture only after completion.
+- `/topic/bookings/{userId}` – only that user.
+- `/topic/bookings/tradesperson/{tradespersonId}` – only that tradesperson.
+- `/topic/bookings/{bookingId}/location` – only booking participants.
+- `/topic/chat/{conversationId}` – only conversation participants.
+- `/topic/notifications/{userId}` – only that user.
 
-* **LiveLocation** – Stores the last GPS coordinates emitted by a tradesperson for an accepted booking. TTL index cleans stale entries automatically.
+Events are published by `NotificationService`; there are no separate `BookingEventPublisher` or `LocationEventPublisher` classes.
 
-### 4. Booking & Notification Workflow
+## Security and configuration
 
-1. User invokes `POST /api/v1/bookings` with the desired tradesperson, city, slot, and address.
-2. Service validates availability, prevents overlap, persists booking, and notifies the tradesperson via:
-   * **Notification** document for durability.
-   * **WebSocket event** on `/topic/bookings/{tradespersonId}` so any connected dashboard updates instantly.
-3. Tradesperson can `accept`, `reject`, or let other bookings proceed (optimistic locking ensures only available tradespersons can accept).
-4. Once accepted, tradesperson publishes a `start-trip` event triggering `EN_ROUTE` state and periodic `LiveLocation` updates (`POST /api/v1/realtime/location`).
-5. User receives live map updates via `/topic/bookings/{bookingId}/location` plus textual state changes via notifications.
-6. Tradesperson ends the job via `complete` endpoint, which releases their availability, increments `completedJobs`, enables user reviews, and closes WebSocket streams.
+- Public registration permits only USER and TRADESPERSON. ADMIN is provisioned from `FIXLOCAL_ADMIN_EMAIL` and `FIXLOCAL_ADMIN_PASSWORD` at startup.
+- Password reset is disabled (HTTP 410) until an email-delivered, single-use, expiring reset-token flow is implemented.
+- The JWT filter checks blocked accounts on every authenticated REST request. Blocked users receive 401 even when they have an unexpired token.
+- CORS and WebSocket origins are configured using `CORS_ALLOWED_ORIGINS` and `WS_ALLOWED_ORIGINS`.
+- JWT signing key is required from `JWT_SECRET`; never commit it.
+- Multipart limits are 5 MB per file and 6 MB per request.
 
-### 5. Real-Time Messaging
+## Search and known limitations
 
-* WebSocket endpoint: `/ws` using STOMP over SockJS with JWT handshake.
-* Topics:
-  * `/topic/bookings/{userId}` – booking lifecycle updates for a user.
-  * `/topic/bookings/tradesperson/{tradespersonId}` – requests & status changes for a tradesperson.
-  * `/topic/bookings/{bookingId}/location` – high-frequency GPS updates.
-  * `/topic/notifications/{userId}` – unread counts and new notification payloads.
-* `BookingEventPublisher` + `LocationEventPublisher` services push both persistent notifications and transient events.
+Search applies rating, tag and radius filters before constructing the returned page, so totals and page sizes are consistent. To achieve this it currently loads all matching city/occupation records into memory; add MongoDB geospatial indexes/queries before scaling to large datasets. Coordinates are populated by live-location updates; a tradesperson without a prior location update cannot match a radius filter.
 
-### 6. Dashboards
+## Verification
 
-* **User dashboard**: upcoming bookings, live tracking, ability to cancel, see past jobs and reviews.
-* **Tradesperson dashboard**: queue of pending requests, live trip state (start/arrive/complete), ability to toggle availability, and metrics on completed jobs, ratings, and earnings.
-* **Admin dashboard**: user/tradesperson management, verification, system-wide stats.
+Run backend tests with MongoDB available:
 
-### 7. Security & Auth
+```bash
+cd fixlocal_backend
+mvn test
+```
 
-* JWT-secured APIs with stateless sessions.
-* Method-level authorization for admin-only routes.
-* Request validation via Jakarta Validation, including granular checks (booking time windows, rating ranges, etc.).
+Run the frontend build and lint from `fixlocal-frontend`:
 
-### 8. Testing & Quality Gates
+```bash
+npm ci
+npm run build
+npm run lint
+```
 
-* Unit tests for services (booking lifecycle, notifications, rating aggregation).
-* Integration tests hitting Mongo via Testcontainers (future work) or embedded Mongo.
-* `mvn verify` ensures compilation & tests.
-
-### 9. Operations & Configuration
-
-* MongoDB indexes defined with Spring annotations (`@CompoundIndex`, TTL on LiveLocation).
-* Centralized configuration via `application.yml` plus environment overrides.
-* Logging via SLF4J with structured messages per booking or notification event.
+See `docs/VERIFICATION.md` for the security and booking regression checklist.
