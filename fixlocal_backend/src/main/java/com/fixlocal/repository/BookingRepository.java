@@ -44,4 +44,6 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
     );
 
     long countByStatus(BookingStatus status);
+
+    boolean existsByUserIdOrTradespersonId(String userId, String tradespersonId);
 }
