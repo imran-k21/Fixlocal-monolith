@@ -116,7 +116,7 @@ npm run dev
 # Visit http://localhost:5173
 ```
 
-Set `MONGODB_URI` (defaults to local MongoDB), `JWT_SECRET` (base64-encoded random secret of at least 32 bytes), `CORS_ALLOWED_ORIGINS`, and `WS_ALLOWED_ORIGINS`. To provision the admin, set `FIXLOCAL_ADMIN_EMAIL`, `FIXLOCAL_ADMIN_PASSWORD` (at least 12 characters), and optionally `FIXLOCAL_ADMIN_NAME` before startup. A one-time migration demotes and blocks legacy admin accounts not matching that configured email; if legacy admins exist, startup requires this configuration. Never commit these values. Password reset is disabled until a verified email-token workflow is configured. Payments are demo status only; no real funds are handled. File uploads are limited to 5 MB.
+Set `MONGODB_URI` (defaults to local MongoDB), `JWT_SECRET` (base64-encoded random secret of at least 32 bytes), `CORS_ALLOWED_ORIGINS`, and `WS_ALLOWED_ORIGINS`. To provision the admin, set `FIXLOCAL_ADMIN_EMAIL`, `FIXLOCAL_ADMIN_PASSWORD` (at least 12 characters), and optionally `FIXLOCAL_ADMIN_NAME` before startup. A one-time migration demotes and blocks legacy admin accounts not matching that configured email; if legacy admins exist, startup requires this configuration. Never commit these values. Password recovery uses a random, single-use token stored only as a SHA-256 hash and expires after 15 minutes. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `APP_FRONTEND_URL` to enable reset emails; without SMTP configuration the reset-request endpoint returns HTTP 503. Never commit SMTP credentials. Payments are demo status only; no real funds are handled. File uploads are limited to 5 MB.
 
 ## Observability & Ops
 - **Actuator** exposes health metrics for Kubernetes or VM probes.
