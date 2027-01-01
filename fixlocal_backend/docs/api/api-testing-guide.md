@@ -5,7 +5,7 @@ Base URL: `http://localhost:8080`. MongoDB must be available. Configure `JWT_SEC
 ## Accounts
 - Register customers and tradespeople through `POST /api/v1/auth/register`.
 - Public registration accepts only `USER` and `TRADESPERSON`; it rejects `ADMIN`.
-- Provision an admin with `FIXLOCAL_ADMIN_EMAIL` and `FIXLOCAL_ADMIN_PASSWORD` before backend startup. Use a dedicated email and a password of at least 12 characters.
+- Provision an admin with `FIXLOCAL_ADMIN_EMAIL` and `FIXLOCAL_ADMIN_PASSWORD` before backend startup. Use a dedicated email and a password of at least 12 characters. A one-time migration demotes and blocks legacy admin accounts not matching the configured email; if any legacy admins exist, startup requires these variables.
 - New tradespeople start unverified. The one-time migration revokes legacy default verification flags; approve profiles through the admin verification endpoint before search/booking.
 - `POST /api/v1/auth/forgot-password` returns 410 Gone. Email-only password reset is disabled.
 
