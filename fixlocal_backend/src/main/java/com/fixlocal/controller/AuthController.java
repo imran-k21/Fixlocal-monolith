@@ -38,7 +38,7 @@ public class AuthController {
     public ResponseEntity<Void> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request) {
 
-        authService.forgotPassword(request);
-        return ResponseEntity.noContent().build();
+        // Password changes are disabled until a one-time, email-verified reset flow is configured.
+        return ResponseEntity.status(HttpStatus.GONE).build();
     }
 }
