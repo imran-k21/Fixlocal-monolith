@@ -30,17 +30,18 @@ public class ChatController {
     private final ChatService chatService;
 
     @GetMapping("/conversations/{bookingId}")
-    public ResponseEntity<Conversation> getConversation(@PathVariable String bookingId) {
-        return ResponseEntity.ok(chatService.getOrCreateConversation(bookingId));
+    public ResponseEntity<Conversation> getConversation(@PathVariable String bookingId, Authentication authentication) {
+        return ResponseEntity.ok(chatService.getOrCreateConversation(bookingId, authentication.getName()));
     }
 
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<Page<ChatMessage>> getMessages(
             @PathVariable String conversationId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
 
-        return ResponseEntity.ok(chatService.getMessages(conversationId, page, size));
+        return ResponseEntity.ok(chatService.getMessages(conversationId, page, size, authentication.getName()));
     }
 
     @PostMapping("/bookings/{bookingId}/messages")
