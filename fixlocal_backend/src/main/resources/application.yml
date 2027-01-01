@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: FixLocal
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/fixlocal
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000
+
+
