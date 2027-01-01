@@ -51,6 +51,12 @@ public class DataSeeder {
                 if (existing.get().getRole() != Role.ADMIN) {
                     throw new IllegalStateException("FIXLOCAL_ADMIN_EMAIL is already registered as a non-admin account. Use a dedicated admin email.");
                 }
+                User admin = existing.get();
+                admin.setName(environment.getProperty("FIXLOCAL_ADMIN_NAME", "FixLocal Administrator"));
+                admin.setPassword(encoder.encode(password));
+                admin.setVerified(true);
+                admin.setBlocked(false);
+                users.save(admin);
                 return;
             }
 
@@ -63,6 +69,32 @@ public class DataSeeder {
                     .blocked(false)
                     .build();
             users.save(admin);
+        };
+    }
+
+    @Bean
+    CommandLineRunner revokePubliclyCreatedAdmins(MongoTemplate mongoTemplate, Environment environment) {
+        return args -> {
+            String migrationId = "2027-01-disable-unprovisioned-admin-accounts";
+            Query migrationQuery = Query.query(Criteria.where("_id").is(migrationId));
+            if (mongoTemplate.exists(migrationQuery, Document.class, "fixlocal_migrations")) return;
+
+            String configuredAdminEmail = environment.getProperty("FIXLOCAL_ADMIN_EMAIL", "").trim().toLowerCase();
+            Query existingAdmins = Query.query(Criteria.where("role").is(Role.ADMIN));
+            if (configuredAdminEmail.isBlank() && mongoTemplate.exists(existingAdmins, User.class)) {
+                throw new IllegalStateException("Set FIXLOCAL_ADMIN_EMAIL and FIXLOCAL_ADMIN_PASSWORD before startup to migrate existing admin accounts safely.");
+            }
+
+            Criteria unprovisionedAdmin = Criteria.where("role").is(Role.ADMIN);
+            if (!configuredAdminEmail.isBlank()) {
+                unprovisionedAdmin.and("email").ne(configuredAdminEmail);
+            }
+            mongoTemplate.updateMulti(
+                    Query.query(unprovisionedAdmin),
+                    new Update().set("role", Role.USER).set("blocked", true),
+                    User.class
+            );
+            mongoTemplate.save(new Document("_id", migrationId), "fixlocal_migrations");
         };
     }
 
