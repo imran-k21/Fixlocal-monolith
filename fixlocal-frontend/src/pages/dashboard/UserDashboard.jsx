@@ -214,7 +214,7 @@ function UserDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, []);
 
   useEffect(() => {
     fetchBookings();
@@ -239,7 +239,7 @@ function UserDashboard() {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user]);
 
   const activeBookings = useMemo(
     () => bookings.filter((booking) => ACTIVE_BOOKING_STATUSES.has(booking.status)),
@@ -314,38 +314,6 @@ function UserDashboard() {
         fetchBookings();
       } catch (err) {
         setActionNotice("Failed to update booking. Please try again.");
-      }
-    },
-    [fetchBookings]
-  );
-
-  const handlePaymentAction = useCallback(
-    async (booking, action) => {
-      if (!booking) return;
-      try {
-        switch (action) {
-          case "initiate":
-            await bookingService.payments.initiate(
-              booking.id,
-              booking.price ?? booking.initialOfferAmount
-            );
-            break;
-          case "authorize":
-            await bookingService.payments.authorize(booking.id);
-            break;
-          case "capture":
-            await bookingService.payments.capture(booking.id);
-            break;
-          case "refund":
-            await bookingService.payments.refund(booking.id);
-            break;
-          default:
-            return;
-        }
-        setActionNotice("Payment updated.");
-        fetchBookings();
-      } catch (err) {
-        setActionNotice("Payment action failed. Please retry.");
       }
     },
     [fetchBookings]
