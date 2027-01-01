@@ -168,6 +168,45 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(
+            org.springframework.http.converter.HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+        return buildResponse("Request body is invalid or contains an unsupported value",
+                HttpStatus.BAD_REQUEST, request.getRequestURI());
+    }
+
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(
+            jakarta.validation.ConstraintViolationException ex,
+            HttpServletRequest request) {
+        return buildResponse("Request validation failed",
+                HttpStatus.BAD_REQUEST, request.getRequestURI());
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadTooLarge(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex,
+            HttpServletRequest request) {
+        return buildResponse("Uploaded file exceeds the configured size limit",
+                HttpStatus.PAYLOAD_TOO_LARGE, request.getRequestURI());
+    }
+
+    @ExceptionHandler(org.springframework.web.servlet.NoHandlerFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoHandler(
+            org.springframework.web.servlet.NoHandlerFoundException ex,
+            HttpServletRequest request) {
+        return buildResponse("Endpoint not found", HttpStatus.NOT_FOUND, request.getRequestURI());
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            org.springframework.web.HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+        return buildResponse("HTTP method not supported for this endpoint",
+                HttpStatus.METHOD_NOT_ALLOWED, request.getRequestURI());
+    }
+
     // ==============================
     // 500 - Internal Server Error
     // ==============================
