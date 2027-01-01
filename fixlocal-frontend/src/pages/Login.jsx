@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,7 +19,8 @@ function Login() {
     try {
       const { data } = await api.post("/auth/login", { email, password });
       await login({ token: data.token, user: data.user });
-      navigate("/");
+      const destination = location.state?.redirectTo || (data.user?.role === "ADMIN" ? "/dashboard/admin" : data.user?.role === "TRADESPERSON" ? "/dashboard/tradesperson" : "/dashboard");
+      navigate(destination, { replace: true });
     } catch (err) {
       setError(err?.response?.data?.message || "Invalid credentials");
     } finally {
