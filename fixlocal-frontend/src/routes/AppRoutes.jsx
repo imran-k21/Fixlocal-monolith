@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
-
 import Home from "../pages/Home";
 import Login from "../pages/Login";
 import ForgotPassword from "../pages/ForgotPassword";
@@ -26,38 +25,31 @@ import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
 import Footer from "../components/Footer";
 
-function AppRoutes() {
+function Shell({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { isAuthenticated, user } = useAuth();
-
-  const toggleSidebar = () => setSidebarOpen((prev) => !prev);
-  const closeSidebar = () => setSidebarOpen(false);
-
-  const ProtectedRoute = ({ allowedRoles, element }) => {
-    if (!isAuthenticated) return <Navigate to="/login" replace />;
-    if (allowedRoles && !allowedRoles.includes(user?.role)) {
-      return <Navigate to="/" replace />;
-    }
-    return element;
-  };
-
-  const Shell = ({ children }) => (
+  return (
     <div className="min-h-screen bg-slate-50">
-      <Navbar onToggleSidebar={toggleSidebar} />
-      <Sidebar open={sidebarOpen} onClose={closeSidebar} />
-      <div className="pt-4 px-4 pb-10">
-        {children}
-      </div>
+      <Navbar onToggleSidebar={() => setSidebarOpen((open) => !open)} />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="pt-4 px-4 pb-10">{children}</div>
       <Footer />
     </div>
   );
+}
 
-  const PublicLayout = () => (
-    <Shell>
-      <Outlet />
-    </Shell>
-  );
+function ProtectedRoute({ allowedRoles, children }) {
+  const { isReady, isAuthenticated, user } = useAuth();
+  if (!isReady) return <div className="min-h-[50vh] grid place-items-center">Restoring your session…</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (allowedRoles && !allowedRoles.includes(user?.role)) return <Navigate to="/" replace />;
+  return children;
+}
 
+function PublicLayout() {
+  return <Shell><Outlet /></Shell>;
+}
+
+function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
@@ -71,165 +63,19 @@ function AppRoutes() {
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
         </Route>
-        <Route
-          path="/profile"
-          element={
-            <Shell>
-              <ProtectedRoute element={<Profile />} />
-            </Shell>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute
-              allowedRoles={["USER"]}
-              element={
-                <Shell>
-                  <UserDashboard />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/current"
-          element={
-            <ProtectedRoute
-              allowedRoles={["USER"]}
-              element={
-                <Shell>
-                  <CurrentBooking />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/history"
-          element={
-            <ProtectedRoute
-              allowedRoles={["USER"]}
-              element={
-                <Shell>
-                  <BookingHistory />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/disputes/mine"
-          element={
-            <ProtectedRoute
-              allowedRoles={["USER"]}
-              element={
-                <Shell>
-                  <MyDisputes />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/tradesperson"
-          element={
-            <ProtectedRoute
-              allowedRoles={["TRADESPERSON"]}
-              element={
-                <Shell>
-                  <TradespersonDashboard />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/tradesperson/current"
-          element={
-            <ProtectedRoute
-              allowedRoles={["TRADESPERSON"]}
-              element={
-                <Shell>
-                  <TradespersonCurrentBooking />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/tradesperson/history"
-          element={
-            <ProtectedRoute
-              allowedRoles={["TRADESPERSON"]}
-              element={
-                <Shell>
-                  <TradespersonHistory />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/tradesperson/ratings"
-          element={
-            <ProtectedRoute
-              allowedRoles={["TRADESPERSON"]}
-              element={
-                <Shell>
-                  <TradespersonRatings />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/tradesperson/disputes"
-          element={
-            <ProtectedRoute
-              allowedRoles={["TRADESPERSON"]}
-              element={
-                <Shell>
-                  <TradespersonDisputes />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/admin"
-          element={
-            <ProtectedRoute
-              allowedRoles={["ADMIN"]}
-              element={
-                <Shell>
-                  <AdminDashboard />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="/dashboard/disputes"
-          element={
-            <ProtectedRoute
-              allowedRoles={["ADMIN"]}
-              element={
-                <Shell>
-                  <Disputes />
-                </Shell>
-              }
-            />
-          }
-        />
-        <Route
-          path="*"
-          element={
-            <Shell>
-              <Navigate to="/" replace />
-            </Shell>
-          }
-        />
+        <Route path="/profile" element={<Shell><ProtectedRoute><Profile /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard" element={<Shell><ProtectedRoute allowedRoles={["USER"]}><UserDashboard /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/current" element={<Shell><ProtectedRoute allowedRoles={["USER"]}><CurrentBooking /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/history" element={<Shell><ProtectedRoute allowedRoles={["USER"]}><BookingHistory /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/disputes/mine" element={<Shell><ProtectedRoute allowedRoles={["USER"]}><MyDisputes /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/tradesperson" element={<Shell><ProtectedRoute allowedRoles={["TRADESPERSON"]}><TradespersonDashboard /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/tradesperson/current" element={<Shell><ProtectedRoute allowedRoles={["TRADESPERSON"]}><TradespersonCurrentBooking /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/tradesperson/history" element={<Shell><ProtectedRoute allowedRoles={["TRADESPERSON"]}><TradespersonHistory /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/tradesperson/ratings" element={<Shell><ProtectedRoute allowedRoles={["TRADESPERSON"]}><TradespersonRatings /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/tradesperson/disputes" element={<Shell><ProtectedRoute allowedRoles={["TRADESPERSON"]}><TradespersonDisputes /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/admin" element={<Shell><ProtectedRoute allowedRoles={["ADMIN"]}><AdminDashboard /></ProtectedRoute></Shell>} />
+        <Route path="/dashboard/disputes" element={<Shell><ProtectedRoute allowedRoles={["ADMIN"]}><Disputes /></ProtectedRoute></Shell>} />
+        <Route path="*" element={<Shell><Navigate to="/" replace /></Shell>} />
       </Routes>
     </BrowserRouter>
   );
