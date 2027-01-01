@@ -43,7 +43,12 @@ public class DataSeeder {
         return args -> {
             String email = environment.getProperty("FIXLOCAL_ADMIN_EMAIL");
             String password = environment.getProperty("FIXLOCAL_ADMIN_PASSWORD");
-            if (email == null || email.isBlank() || password == null || password.length() < 12) return;
+            boolean emailConfigured = email != null && !email.isBlank();
+            boolean passwordConfigured = password != null && !password.isBlank();
+            if (!emailConfigured && !passwordConfigured) return;
+            if (!emailConfigured || !passwordConfigured || password.length() < 12) {
+                throw new IllegalStateException("Configure both FIXLOCAL_ADMIN_EMAIL and a FIXLOCAL_ADMIN_PASSWORD of at least 12 characters.");
+            }
 
             String normalizedEmail = email.trim().toLowerCase();
             var existing = users.findByEmail(normalizedEmail);
